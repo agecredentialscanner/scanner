@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aldersbevis QR scanner</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; font-size: 16px; background: #f4f4f4; color: #222; }
+    header { background: #111; color: #fff; padding: 10px 16px; }
+    header h1 { font-size: 1.1rem; font-weight: 600; }
+    #btn-help { font-size: 0.95rem; padding: 10px 28px; border: 1px solid #888; background: #fff; border-radius: 3px; cursor: pointer; display: block; margin: 4px auto 16px; }
+    #btn-help:hover { background: #f0f0f0; }
+    .explainer h4 { font-size: 0.9rem; font-weight: 600; margin: 14px 0 4px; }
+    .explainer h4:first-child { margin-top: 0; }
+    .explainer p { font-size: 0.875rem; line-height: 1.6; margin-bottom: 6px; }
+    .explainer ul { font-size: 0.875rem; line-height: 1.6; padding-left: 1.2em; }
+    .explainer a { color: #0b5fa5; }
+    .explainer blockquote { margin: 6px 0; padding: 4px 12px; border-left: 3px solid #ccc; color: #555; font-style: italic; }
+    .explainer code { background: #f0f0f0; border-radius: 2px; padding: 1px 4px; font-size: 0.85em; }
+    .container { max-width: 860px; margin: 0 auto; padding: 12px; }
+    .card { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 14px; margin-bottom: 12px; }
+    .card h2 { font-size: 0.95rem; font-weight: 600; margin-bottom: 10px; color: #444; text-transform: uppercase; letter-spacing: .04em; }
+    .row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .row label { font-size: 0.85rem; white-space: nowrap; min-width: 50px; }
+    .row select { flex: 1; min-width: 0; font-size: 0.9rem; padding: 4px 6px; border: 1px solid #bbb; border-radius: 3px; }
+    .row input[type=range] { flex: 1; min-width: 0; }
+    .row span { font-size: 0.85rem; min-width: 38px; }
+    #video-wrap { position: relative; width: 100%; background: #000; border-radius: 3px; overflow: hidden; margin-bottom: 8px; line-height: 0; }
+    #video { display: none; }
+    #crop-canvas { width: 100%; height: auto; display: block; }
+    .status { font-size: 0.85rem; padding: 4px 0; min-height: 1.5em; }
+    .status.ok { color: #006600; }
+    .status.err { color: #cc0000; }
+    .chips { display: flex; gap: 3px; flex-wrap: wrap; margin: 4px 0; min-height: 1px; }
+    .chip { width: 22px; height: 22px; border: 1px solid #bbb; border-radius: 3px; font-size: 0.65rem; display: flex; align-items: center; justify-content: center; background: #eee; }
+    .chip.got { background: #4a4; color: #fff; border-color: #393; }
+    .btns { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    button { padding: 6px 14px; border: 1px solid #888; background: #fff; border-radius: 3px; cursor: pointer; font-size: 0.875rem; }
+    button:hover { background: #f0f0f0; }
+    button.primary { background: #111; color: #fff; border-color: #111; }
+    button.primary:hover { background: #333; }
+    button.danger { border-color: #b00; color: #b00; }
+    button.danger:hover { background: #fff0f0; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    thead th { background: #f0f0f0; text-align: left; padding: 6px 8px; border-bottom: 2px solid #ccc; font-weight: 600; }
+    tbody td { padding: 6px 8px; border-bottom: 1px solid #eee; }
+    tbody tr:hover { background: #f8f8f8; cursor: pointer; }
+    .none td { color: #999; text-align: center; font-style: italic; }
+    .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 200; align-items: center; justify-content: center; padding: 12px; }
+    .modal-bg.open { display: flex; }
+    .modal { background: #fff; border-radius: 4px; max-width: 720px; width: 100%; max-height: 92vh; display: flex; flex-direction: column; }
+    .modal-head { padding: 12px 16px; border-bottom: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h3 { font-size: 0.95rem; font-weight: 600; }
+    .modal-head button { border: none; background: none; font-size: 1.3rem; cursor: pointer; padding: 2px 6px; }
+    .modal-body { padding: 14px 16px; overflow-y: auto; flex: 1; }
+    .modal-foot { padding: 10px 16px; border-top: 1px solid #ddd; display: flex; gap: 8px; justify-content: flex-end; }
+    .meta { font-size: 0.82rem; color: #666; margin-bottom: 10px; display: flex; gap: 16px; flex-wrap: wrap; }
+    pre { background: #f5f5f5; border: 1px solid #ddd; border-radius: 3px; padding: 10px; font-size: 0.78rem; white-space: pre-wrap; word-break: break-all; overflow-x: auto; line-height: 1.5; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+    .badge-unique  { background: #e8f5e9; color: #2e7d32; }
+    .badge-warn    { background: #fff8e1; color: #b36a00; }
+    .badge-linked  { background: #fdecea; color: #b71c1c; }
+    .banner { padding: 10px 14px; border-radius: 3px; margin-bottom: 14px; font-size: 0.875rem; line-height: 1.5; }
+    .banner.ok   { background: #e8f5e9; border-left: 4px solid #388e3c; color: #1b5e20; }
+    .banner.warn { background: #fff8e1; border-left: 4px solid #f9a825; color: #4e342e; }
+  </style>
+</head>
+<body>
+<header><h1>Aldersbevis QR scanner</h1></header>
+<div class="container">
+
+  <div class="card" id="scanner-card">
+    <h2>Scanner</h2>
+    <div class="row">
+      <label for="cam-sel">Kamera</label>
+      <select id="cam-sel"><option value="">Finder kamera…</option></select>
+    </div>
+    <div id="video-wrap">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="crop-canvas"></canvas>
+    </div>
+    <div class="row">
+      <label for="zoom">Zoom</label>
+      <input type="range" id="zoom" min="1" max="8" step="0.1" value="1">
+      <span id="zoom-label">1.0×</span>
+    </div>
+    <div id="cam-controls"></div>
+    <div class="status" id="status">Starter kamera…</div>
+    <div class="chips" id="chips"></div>
+    <div class="btns">
+      <button class="primary" id="btn-toggle">Stop</button>
+      <button id="btn-mirror">Spejl</button>
+      <button id="btn-clear-sess">Nulstil scanning</button>
+    </div>
+  </div>
+
+  <button id="btn-help">Om appen</button>
+
+  <div class="card">
+    <h2>Resultater (<span id="res-count">0</span>)</h2>
+    <table>
+      <thead><tr><th>Tidspunkt</th><th>Type</th><th>Præsentations-ID</th><th>Erklæringer</th><th>Sporbarhed</th></tr></thead>
+      <tbody id="res-body"><tr class="none"><td colspan="5">Ingen aldersbeviser endnu</td></tr></tbody>
+    </table>
+    <div class="btns" style="margin-top:10px">
+      <button class="danger" id="btn-clear-all">Slet alle</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="modal-bg" id="help-bg">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Om appen</h3>
+      <button id="help-x">✕</button>
+    </div>
+    <div class="modal-body explainer">
+      <h4>Hvad gør appen?</h4>
+      <p>Appen scanner digitale aldersbeviser, der vises som QR-koder på en telefon eller skærm. Den afkoder indholdet og viser, hvilke aldersoplysninger der er fremlagt — og om beviset kan spores tilbage til samme person på tværs af præsentationer.</p>
+
+      <h4>Understøttede formater</h4>
+      <ul>
+        <li><strong>AltID</strong> — dansk digital ID udstedt via Digitaliseringsstyrelsen. Hvert aldersbevis udstedes på ny ved hver præsentation med friske kryptografiske nøgler og tilfældige salte. Kan ikke kobles til andre præsentationer.</li>
+        <li><strong>e-Boks / SecureQR</strong> — aldersbevis baseret på SD-JWT. Det samme token genbruges ved hver præsentation, hvilket betyder at enhver bevismodtager kan genkende beviset som tilhørende den samme person.</li>
+      </ul>
+
+      <h4>Sådan scanner du</h4>
+      <p>Hold kameraet mod den skærm, der viser QR-koderne. Koderne skifter automatisk — appen samler brikkerne og afkoder beviset, når alle er modtaget. Brug zoom-skyderen, hvis kameraet har svært ved at fokusere på nærtliggende koder.</p>
+
+      <h4>Sporbarhed</h4>
+      <p>Kolonnen <em>Sporbarhed</em> i tabellen viser, om et aldersbevis kan kobles til andre præsentationer:</p>
+      <ul>
+        <li><strong style="color:#2e7d32">Unik</strong> — præsentationen er kryptografisk uafhængig og kan ikke forbindes med andre scanninger.</li>
+        <li><strong style="color:#b36a00">Sporbar</strong> — beviset kan genkendes ved fremtidige præsentationer, selv hos andre bevismodtagere.</li>
+        <li><strong style="color:#b71c1c">Koblet ×N</strong> — det samme bevis er blevet scannet N gange. Alle præsentationer kan identificeres som den samme person.</li>
+      </ul>
+
+      <h4>Data og privatliv</h4>
+      <p>Alle scannede data gemmes udelukkende lokalt i browserens lager (localStorage) på denne enhed. Intet sendes til en server.</p>
+
+      <h4>Vurdering af e-Boks' privatlivspåstande</h4>
+      <p>e-Boks beskriver privatlivsdesignet for deres aldersbevis her: <a href="https://docs.dewa-id.com/docs/e-wallet/privacy" target="_blank" rel="noopener">docs.dewa-id.com/docs/e-wallet/privacy</a>. Den faktiske implementering, som denne app afkoder, stemmer ikke overens med påstandene på siden. Konkrete problemer:</p>
+      <ul>
+        <li><strong>Faktuelt forkert om sporbarhed.</strong> Siden hævder, at det anonyme aldersbevis "contains no persistent identifiers that could link presentations together". Det er forkert: hver præsentation indeholder en stabil legitimations-UUID (<code>jti</code>), indehaverens offentlige nøgle i klartekst (<code>cnf.jwk</code>), et <code>did:key</code>, hele <code>_sd</code>-hash-arrayet og en byte-for-byte identisk udstedersignatur. Alle disse er vedvarende identifikatorer, der gør beviset trivielt sporbart.</li>
+        <li><strong>Misbrug af "zero-knowledge".</strong> Et zero-knowledge-bevis afslører intet ud over et udsagns sandhed. SD-JWT afslører den faktiske værdi, dens salt, udstedersignaturen og indehaverens offentlige nøgle. Der indgår intet zero-knowledge-bevissystem.</li>
+        <li><strong>Meningsløse sikkerhedsformuleringer.</strong> "near impossible to track users" betyder intet i en sikkerhedskontekst — enten er sporing mulig eller ej. Her er den triviel. Tilsvarende er "absolute privacy protection" en uunderbygget absolut påstand.</li>
+        <li><strong>Bagatellisering.</strong> Sporbarhed beskrives som "theoretical" — men korrelation på en identifikator, der optræder ordret i hver præsentation, er en praktisk attack uden omkostninger.</li>
+        <li><strong>Intern selvmodsigelse.</strong> Siden indrømmer åbent, at e-Boks' Identitets-bevis er sporbart, men hævder det modsatte for det anonyme bevis — selvom begge bygger på samme SD-JWT-genbrugsdesign.</li>
+        <li><strong>Svag indehaverbinding.</strong> Key-binding-JWT'en bruger faste værdier (<code>aud: "hardcoded-audience"</code>, <code>nonce: "hardcoded-nonce-123"</code>) og giver derfor ingen reel beskyttelse mod genafspilning eller binding til en bestemt bevismodtager.</li>
+      </ul>
+      <p>Til sammenligning lever AltID op til at være ikke-sporbart: friske nøgler, nye salte og nye signaturer ved hver præsentation.</p>
+    </div>
+    <div class="modal-foot">
+      <button id="help-close">Luk</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">Aldersbevis</h3>
+      <button id="modal-x">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="modal-banner"></div>
+      <div class="meta" id="modal-meta"></div>
+      <pre id="modal-pre"></pre>
+    </div>
+    <div class="modal-foot">
+      <button class="danger" id="modal-del">Slet</button>
+      <button id="modal-close">Luk</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js"></script>
+<script>
+'use strict';
+
+// ── CBOR decoder ──────────────────────────────────────────────
+const CBOR = (() => {
+  function decode(buf) {
+    const d = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    let p = 0;
+    function rb(n) { const s = d.slice(p, p+n); p += n; return s; }
+    function ru(n) { let v=0; for(let i=0;i<n;i++) v=v*256+d[p++]; return v; }
+    function len(info) {
+      if (info < 24) return info;
+      if (info === 24) return ru(1);
+      if (info === 25) return ru(2);
+      if (info === 26) return ru(4);
+      if (info === 27) { const h=ru(4),l=ru(4); return h*0x100000000+l; }
+      return 0;
+    }
+    function item() {
+      const b = d[p++], mt = b>>5, ai = b&0x1f;
+      if (mt === 7) {
+        if (ai===20) return false; if (ai===21) return true; if (ai===22) return null;
+        if (ai===25){p+=2;return null;} if (ai===26){p+=4;return null;} if (ai===27){p+=8;return null;}
+        return undefined;
+      }
+      const n = len(ai);
+      switch(mt) {
+        case 0: return n;
+        case 1: return -1-n;
+        case 2: return rb(n);
+        case 3: return new TextDecoder().decode(rb(n));
+        case 4: { const a=[]; for(let i=0;i<n;i++) a.push(item()); return a; }
+        case 5: { const m={}; for(let i=0;i<n;i++){const k=item(); m[k]=item();} return m; }
+        case 6: return {__tag:n, value:item()};
+      }
+    }
+    return item();
+  }
+  return {decode};
+})();
+
+// ── Helpers ───────────────────────────────────────────────────
+function b64uDec(s) {
+  s = s.replace(/-/g,'+').replace(/_/g,'/');
+  while (s.length%4) s+='=';
+  const bin = atob(s), out = new Uint8Array(bin.length);
+  for (let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i);
+  return out;
+}
+function toHex(b) { return Array.from(b).map(x=>x.toString(16).padStart(2,'0')).join(''); }
+
+function toJSON(v) {
+  if (v instanceof Uint8Array) return '0x'+toHex(v);
+  if (Array.isArray(v)) return v.map(toJSON);
+  if (v && typeof v==='object' && '__tag' in v) return {tag:v.__tag, value:toJSON(v.value)};
+  if (v && typeof v==='object') { const o={}; for (const [k,x] of Object.entries(v)) o[k]=toJSON(x); return o; }
+  return v;
+}
+
+function b64uDecStr(s) {
+  return new TextDecoder().decode(b64uDec(s));
+}
+
+// ── Storage ───────────────────────────────────────────────────
+const SK = 'aqr-results';
+function load() { try { return JSON.parse(localStorage.getItem(SK)||'[]'); } catch { return []; } }
+function save(r) { localStorage.setItem(SK, JSON.stringify(r)); }
+function addResult(r) { const a=load(); a.unshift(r); save(a); renderResults(); }
+function delResult(id) { save(load().filter(r=>r.id!==id)); renderResults(); }
+
+// ── AltID-1.0 ─────────────────────────────────────────────────
+const altSess = {};
+
+function tryAltID(text) {
+  let bytes;
+  try { bytes = b64uDec(text); } catch { return null; }
+  let chunk;
+  try { chunk = CBOR.decode(bytes); } catch { return null; }
+  if (!chunk || chunk.typ !== 'AltID-1.0') return null;
+
+  const {txn, idx, cnt, part} = chunk;
+  if (typeof txn!=='string'||typeof idx!=='number'||typeof cnt!=='number'||!(part instanceof Uint8Array)) return null;
+
+  if (!altSess[txn]) altSess[txn] = {cnt, chunks:{}};
+  altSess[txn].chunks[idx] = part;
+
+  const have = Object.keys(altSess[txn].chunks).length;
+  showProgress('AltID-1.0', txn, have, cnt, altSess[txn].chunks);
+  if (have < cnt) return null;
+
+  // Check all indices present
+  for (let i=0;i<cnt;i++) if (!altSess[txn].chunks[i]) return null;
+
+  const parts = [];
+  for (let i=0;i<cnt;i++) parts.push(altSess[txn].chunks[i]);
+  delete altSess[txn];
+
+  const total = parts.reduce((s,p)=>s+p.length,0);
+  const buf = new Uint8Array(total);
+  let off=0; for (const p of parts){buf.set(p,off);off+=p.length;}
+
+  return decodeAltID(buf, txn);
+}
+
+function decodeIssuerSignedItem(item) {
+  let v = item;
+  if (v && v.__tag === 24) v = v.value;
+  if (v instanceof Uint8Array) { try { v = CBOR.decode(v); } catch { return toJSON(item); } }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return toJSON(item);
+  return {
+    digestID: v.digestID,
+    random: toJSON(v.random),
+    elementIdentifier: v.elementIdentifier,
+    elementValue: toJSON(v.elementValue),
+  };
+}
+
+function decodeNameSpaces(ns) {
+  if (!ns) return null;
+  const out = {};
+  for (const [k, items] of Object.entries(ns)) {
+    out[k] = Array.isArray(items) ? items.map(decodeIssuerSignedItem) : toJSON(items);
+  }
+  return out;
+}
+
+function decodeCOSESign1(arr) {
+  if (arr && arr.__tag === 18) arr = arr.value;
+  if (!Array.isArray(arr) || arr.length !== 4) return null;
+  const [prot, unprot, payload, sig] = arr;
+
+  let protDec = null;
+  if (prot instanceof Uint8Array) { try { protDec = toJSON(CBOR.decode(prot)); } catch {} }
+
+  let unprotDec = unprot;
+  if (unprotDec instanceof Uint8Array) { try { unprotDec = CBOR.decode(unprotDec); } catch {} }
+
+  let payloadDec = payload;
+  if (payloadDec instanceof Uint8Array) {
+    try {
+      const t = CBOR.decode(payloadDec);
+      payloadDec = (t && t.__tag === 24 && t.value instanceof Uint8Array)
+        ? toJSON(CBOR.decode(t.value))
+        : toJSON(t);
+    } catch { payloadDec = toJSON(payload); }
+  }
+
+  return {
+    protectedHeader: protDec,
+    unprotectedHeader: toJSON(unprotDec),
+    payload: payloadDec,
+    signature: toJSON(sig),
+  };
+}
+
+function decodeAltID(buf, txn) {
+  try {
+    let raw = CBOR.decode(buf);
+
+    // Outer envelope: {typ, txn, mnonce, nbf, exp, doc}
+    let envelope = null;
+    if (raw && !Array.isArray(raw) && !(raw.__tag) && raw.doc instanceof Uint8Array) {
+      envelope = {typ: raw.typ, txn: raw.txn, mnonce: raw.mnonce, nbf: raw.nbf, exp: raw.exp};
+      raw = CBOR.decode(raw.doc);
+    }
+
+    // Unwrap DeviceResponse if present
+    if (raw && raw.__tag === 18) raw = raw.value;
+    if (raw && !Array.isArray(raw) && raw.documents) raw = raw.documents[0] ?? raw;
+
+    // raw is now a Document: {docType, issuerSigned, deviceSigned}
+    const is = raw && (raw.issuerSigned ?? raw);
+
+    const issuerSigned = {
+      nameSpaces: decodeNameSpaces(is && is.nameSpaces),
+      issuerAuth: decodeCOSESign1(is && is.issuerAuth),
+    };
+
+    if (!issuerSigned.issuerAuth)
+      throw new Error('Could not find COSE_Sign1. Raw: '+JSON.stringify(toJSON(raw)).slice(0,300));
+
+    // deviceSigned: decode any COSE_Sign1 inside deviceAuth
+    let deviceSigned = null;
+    if (raw && raw.deviceSigned) {
+      const ds = raw.deviceSigned;
+      deviceSigned = {
+        nameSpaces: decodeNameSpaces(ds.nameSpaces),
+        deviceAuth: ds.deviceAuth ? {
+          deviceSignature: decodeCOSESign1(ds.deviceAuth.deviceSignature),
+        } : toJSON(ds.deviceAuth),
+      };
+    }
+
+    return {
+      type: 'AltID-1.0',
+      ...(envelope && {envelope}),
+      document: {
+        docType: raw && raw.docType,
+        issuerSigned,
+        deviceSigned,
+      },
+    };
+  } catch(e) {
+    return {type:'AltID-1.0', txn, error:e.message};
+  }
+}
+
+// ── SecureQR v2 ───────────────────────────────────────────────
+const sqSess = {};
+
+function trySecureQR(text) {
+  if (!text.startsWith('mDLQR:v2?')) return null;
+  const qs = text.slice('mDLQR:v2?'.length);
+  const p = {};
+  for (const seg of qs.split('&')) { const eq=seg.indexOf('='); if(eq>=0) p[seg.slice(0,eq)]=seg.slice(eq+1); }
+  const {id, n, m, d} = p;
+  if (!id||n===undefined||!m||!d) return null;
+
+  const ni=parseInt(n,10), mi=parseInt(m,10);
+  if (!sqSess[id]) sqSess[id]={m:mi,chunks:{}};
+  sqSess[id].chunks[ni]=d;
+
+  const have=Object.keys(sqSess[id].chunks).length;
+  showProgress('SecureQR-v2', id, have, mi, sqSess[id].chunks);
+  if (have<mi) return null;
+
+  for(let i=0;i<mi;i++) if(sqSess[id].chunks[i]===undefined) return null;
+
+  let combined='';
+  for(let i=0;i<mi;i++) combined+=sqSess[id].chunks[i];
+  delete sqSess[id];
+
+  return decodeSecureQR(combined, id);
+}
+
+function decodeSecureQR(combined, sessionId) {
+  try {
+    const compressed = b64uDec(combined);
+    const decompressed = pako.inflate(compressed);
+    const envelope = JSON.parse(new TextDecoder().decode(decompressed));
+    const {vc1, vc2, vc3} = envelope;
+
+    let vc1Dec = null;
+    try { vc1Dec = JSON.parse(b64uDecStr(vc1)); } catch {}
+
+    let vc2Dec = null;
+    try { vc2Dec = JSON.parse(vc2); } catch {}
+
+    let vc3Dec = null;
+    if (vc3) {
+      const parts = vc3.split('~');
+      const credentialSignature = parts[0];
+      const kbRaw = parts[parts.length - 1];
+      const discRaw = parts.slice(1, parts.length - 1);
+
+      const disclosures = discRaw.map(x => {
+        try { return JSON.parse(b64uDecStr(x)); } catch { return x; }
+      });
+
+      let keyBindingJwt = null;
+      if (kbRaw) {
+        try {
+          const [h, p, s] = kbRaw.split('.');
+          keyBindingJwt = {
+            header:    JSON.parse(b64uDecStr(h)),
+            payload:   JSON.parse(b64uDecStr(p)),
+            signature: s,
+          };
+        } catch {}
+      }
+
+      vc3Dec = {credentialSignature, disclosures, keyBindingJwt};
+    }
+
+    return {
+      type: 'SecureQR-v2',
+      sessionId,
+      envelope: {vc1: vc1Dec, vc2: vc2Dec, vc3: vc3Dec},
+    };
+  } catch(e) {
+    return {type:'SecureQR-v2', sessionId, error:e.message};
+  }
+}
+
+// ── Progress UI ───────────────────────────────────────────────
+function showProgress(type, id, have, total, chunks) {
+  setStatus(`${type}: ${have}/${total} bidder`, '');
+  const el=document.getElementById('chips');
+  el.innerHTML='';
+  const seen=new Set(Object.keys(chunks).map(Number));
+  for(let i=0;i<total;i++){
+    const c=document.createElement('div');
+    c.className='chip'+(seen.has(i)?' got':'');
+    c.textContent=i;
+    el.appendChild(c);
+  }
+}
+
+function clearProgress() {
+  document.getElementById('chips').innerHTML='';
+}
+
+function setStatus(msg, cls) {
+  const el=document.getElementById('status');
+  el.textContent=msg;
+  el.className='status '+(cls||'');
+}
+
+// ── Results UI ────────────────────────────────────────────────
+function fmtTime(ts) {
+  const d=new Date(ts);
+  return d.toLocaleDateString()+' '+d.toLocaleTimeString();
+}
+
+function resultInfo(r) {
+  if (r.type==='AltID-1.0') return r.data?.envelope?.txn || '?';
+  if (r.type==='SecureQR-v2') return r.data?.sessionId || '?';
+  return '';
+}
+
+function linkKey(r) {
+  if (r.type === 'SecureQR-v2') return r.data?.envelope?.vc2?.jti || null;
+  return null;
+}
+
+function buildLinkMap(results) {
+  // Count distinct sessionIds per jti — multiple scans of the same session are one presentation
+  const map = {};
+  for (const r of results) {
+    const key = linkKey(r);
+    if (!key) continue;
+    if (!map[key]) map[key] = new Set();
+    map[key].add(r.data?.sessionId || r.id);
+  }
+  const out = {};
+  for (const [k, sessions] of Object.entries(map)) out[k] = { count: sessions.size };
+  return out;
+}
+
+function linkBadge(r, linkMap) {
+  if (r.type === 'AltID-1.0') return '<span class="badge badge-unique" title="Hver præsentation bruger en frisk kryptografisk identitet — kan ikke kobles til andre scanninger.">Unik</span>';
+  const key = linkKey(r);
+  if (!key) return '';
+  const entry = linkMap[key];
+  if (entry && entry.count > 1) {
+    return `<span class="badge badge-linked" title="Dette aldersbevistoken er blevet præsenteret ${entry.count} gange. Alle præsentationer kan identificeres som den samme person.">Koblet ×${entry.count}</span>`;
+  }
+  return '<span class="badge badge-warn" title="Dette aldersbevistoken genbruges på tværs af præsentationer. Enhver bevismodtager kan genkende fremtidige scanninger som den samme person.">Sporbar</span>';
+}
+
+function linkBanner(r, linkMap) {
+  if (r.type === 'AltID-1.0') {
+    return '<div class="banner ok"><strong>✓ Ikke sporbar.</strong> Hver AltID-præsentation bruger et nyudstedt aldersbevis med en engangs-nøgle og nye tilfældige salte. Det kan ikke kædes sammen med nogen anden præsentation — heller ikke med tidligere præsentationer af den samme person.</div>';
+  }
+  const key = linkKey(r);
+  if (!key) return '';
+  const entry = linkMap[key];
+  const n = entry ? entry.count : 1;
+  if (n > 1) {
+    return `<div class="banner warn"><strong>⚠ Koblet aldersbevis — præsenteret ${n} gange.</strong> Det er det samme aldersbevistoken hver gang. Enhver bevismodtager, der modtager det, kan genkende dette som den samme person på tværs af alle ${n} præsentationer.</div>`;
+  }
+  return '<div class="banner warn"><strong>⚠ Sporbart aldersbevis.</strong> Dette aldersbevistoken genbruges hver gang brugeren præsenterer det. Enhver bevismodtager, der modtager det i fremtiden, kan genkende dette som den samme person — selv på tværs af forskellige bevismodtagere.</div>';
+}
+
+function resultClaims(r) {
+  if (r.type==='AltID-1.0') {
+    const items = r.data?.document?.issuerSigned?.nameSpaces?.['eu.europa.ec.av.1'];
+    if (!Array.isArray(items)) return '';
+    return items.map(i => `${i.elementIdentifier}: ${i.elementValue}`).join(', ');
+  }
+  if (r.type==='SecureQR-v2') {
+    const disclosures = r.data?.envelope?.vc3?.disclosures;
+    if (!Array.isArray(disclosures)) return '';
+    return disclosures.map(([, name, value]) => `${name}: ${value}`).join(', ');
+  }
+  return '';
+}
+
+function renderResults() {
+  const results=load();
+  document.getElementById('res-count').textContent=results.length;
+  const tb=document.getElementById('res-body');
+  if (!results.length) {
+    tb.innerHTML='<tr class="none"><td colspan="5">Ingen aldersbeviser endnu</td></tr>';
+    return;
+  }
+  const linkMap=buildLinkMap(results);
+  tb.innerHTML='';
+  for (const r of results) {
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${fmtTime(r.timestamp)}</td><td>${r.type}</td><td>${resultInfo(r)}</td><td>${resultClaims(r)}</td><td>${linkBadge(r,linkMap)}</td>`;
+    tr.addEventListener('click',()=>openModal(r.id));
+    tb.appendChild(tr);
+  }
+}
+
+// ── Modal ─────────────────────────────────────────────────────
+let modalId=null;
+function openModal(id) {
+  const results=load();
+  const r=results.find(x=>x.id===id);
+  if (!r) return;
+  modalId=id;
+  const linkMap=buildLinkMap(results);
+  document.getElementById('modal-title').textContent=r.type;
+  document.getElementById('modal-meta').innerHTML=
+    `<span><b>Type:</b> ${r.type}</span><span><b>Scannet:</b> ${fmtTime(r.timestamp)}</span>`;
+  document.getElementById('modal-banner').innerHTML=linkBanner(r,linkMap);
+  document.getElementById('modal-pre').textContent=JSON.stringify(r.data,null,2);
+  document.getElementById('modal-bg').classList.add('open');
+}
+function closeModal() { document.getElementById('modal-bg').classList.remove('open'); modalId=null; }
+
+document.getElementById('btn-help').addEventListener('click',()=>document.getElementById('help-bg').classList.add('open'));
+document.getElementById('help-x').onclick=()=>document.getElementById('help-bg').classList.remove('open');
+document.getElementById('help-close').onclick=()=>document.getElementById('help-bg').classList.remove('open');
+document.getElementById('help-bg').addEventListener('click',e=>{if(e.target===document.getElementById('help-bg'))document.getElementById('help-bg').classList.remove('open');});
+
+document.getElementById('modal-x').onclick=closeModal;
+document.getElementById('modal-close').onclick=closeModal;
+document.getElementById('modal-bg').addEventListener('click',e=>{if(e.target===document.getElementById('modal-bg'))closeModal();});
+document.getElementById('modal-del').onclick=()=>{if(modalId){delResult(modalId);closeModal();}};
+
+// ── Camera & Scanning ─────────────────────────────────────────
+const video=document.getElementById('video');
+const canvas=document.getElementById('crop-canvas');
+const ctx=canvas.getContext('2d',{willReadFrequently:true});
+let stream=null, scanning=false, rafId=null, lastText='', lastFrameTime=0, lastQRTime=0, zoom=1, mirrored=false;
+
+function makeSliderRow(labelText, id, min, max, step, value, onChange) {
+  const row=document.createElement('div'); row.className='row';
+  const l=document.createElement('label'); l.htmlFor=id; l.textContent=labelText;
+  const s=document.createElement('input'); s.type='range'; s.id=id;
+  s.min=min; s.max=max; s.step=step; s.value=value;
+  const v=document.createElement('span'); v.textContent=parseFloat(value).toFixed(1);
+  s.addEventListener('input',()=>{ v.textContent=parseFloat(s.value).toFixed(1); onChange(parseFloat(s.value)); });
+  row.append(l,s,v); return row;
+}
+
+function buildCameraControls() {
+  const el=document.getElementById('cam-controls'); el.innerHTML='';
+  if (!stream) return;
+  const track=stream.getVideoTracks()[0];
+  if (!track||!track.getCapabilities) return;
+  const caps=track.getCapabilities();
+  const settings=track.getSettings();
+
+  if (caps.exposureCompensation) {
+    const {min,max,step}=caps.exposureCompensation;
+    el.appendChild(makeSliderRow('Eksponering', 'exp-comp', min, max, step||0.1,
+      settings.exposureCompensation??0,
+      val=>track.applyConstraints({advanced:[{exposureCompensation:val}]}).catch(()=>{})));
+  }
+
+  if (caps.focusMode && caps.focusMode.length > 1) {
+    const row=document.createElement('div'); row.className='row';
+    const l=document.createElement('label'); l.textContent='Fokustilstand';
+    const sel=document.createElement('select');
+    for (const m of caps.focusMode) {
+      const o=document.createElement('option'); o.value=m; o.textContent=m;
+      if (m===settings.focusMode) o.selected=true;
+      sel.appendChild(o);
+    }
+    sel.addEventListener('change',()=>track.applyConstraints({advanced:[{focusMode:sel.value}]}).catch(()=>{}));
+    row.append(l,sel); el.appendChild(row);
+  }
+
+  if (caps.focusDistance) {
+    const {min,max,step}=caps.focusDistance;
+    el.appendChild(makeSliderRow('Fokusafstand', 'focus-dist', min, max, step||0.01,
+      settings.focusDistance??min,
+      val=>track.applyConstraints({advanced:[{focusMode:'manual',focusDistance:val}]}).catch(()=>{})));
+  }
+
+  if (caps.torch) {
+    const row=document.createElement('div'); row.className='row';
+    const btn=document.createElement('button'); let on=settings.torch||false;
+    btn.textContent=on?'Lommelygte: Til':'Lommelygte: Fra';
+    btn.addEventListener('click',()=>{
+      on=!on;
+      track.applyConstraints({advanced:[{torch:on}]}).catch(()=>{});
+      btn.textContent=on?'Lommelygte: Til':'Lommelygte: Fra';
+    });
+    row.appendChild(btn); el.appendChild(row);
+  }
+}
+
+async function startCamera(deviceId) {
+  if (stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; }
+  const tries = deviceId
+    ? [{video:{deviceId:{exact:deviceId}}}, {video:true}]
+    : [{video:{facingMode:'environment'}}, {video:true}];
+  let lastErr;
+  for (const c of tries) {
+    try {
+      stream=await navigator.mediaDevices.getUserMedia(c);
+      video.srcObject=stream;
+      await video.play();
+      setStatus('Scanner…','');
+      buildCameraControls();
+      return true;
+    } catch(e) { lastErr=e; }
+  }
+  setStatus('Kamerafejl: '+lastErr.message,'err');
+  return false;
+}
+
+function drawCorners(w, h) {
+  const l=Math.min(w,h)*0.07, t=Math.max(2,Math.min(w,h)*0.004);
+  const m=Math.round(t/2);
+  ctx.save();
+  ctx.strokeStyle='rgba(255,255,255,0.9)';
+  ctx.lineWidth=t;
+  ctx.lineCap='square';
+  ctx.shadowColor='rgba(0,0,0,0.6)';
+  ctx.shadowBlur=4;
+  // TL, TR, BL, BR — each is two strokes meeting at the corner
+  const pts=[
+    [m,m+l, m,m, m+l,m],
+    [w-m-l,m, w-m,m, w-m,m+l],
+    [m,h-m-l, m,h-m, m+l,h-m],
+    [w-m-l,h-m, w-m,h-m, w-m,h-m-l],
+  ];
+  for (const [x1,y1,x2,y2,x3,y3] of pts) {
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineTo(x3,y3); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function scanFrame(now) {
+  if (!scanning) return;
+  rafId=requestAnimationFrame(scanFrame);
+  if (now-lastFrameTime<100) return;
+  lastFrameTime=now;
+
+  if (video.readyState<video.HAVE_ENOUGH_DATA||!video.videoWidth) return;
+
+  const vw=video.videoWidth, vh=video.videoHeight;
+  // Resize canvas to match video native resolution (only when changed)
+  if (canvas.width!==vw||canvas.height!==vh) { canvas.width=vw; canvas.height=vh; }
+
+  const cw=Math.round(vw/zoom), ch=Math.round(vh/zoom);
+  const sx=Math.round((vw-cw)/2), sy=Math.round((vh-ch)/2);
+  // Draw cropped region scaled to fill entire canvas — this IS the zoom effect
+  ctx.drawImage(video,sx,sy,cw,ch,0,0,vw,vh);
+
+  // Scan on clean frame before overlaying markers
+  const img=ctx.getImageData(0,0,vw,vh);
+  const code=jsQR(img.data,vw,vh,{inversionAttempts:'dontInvert'});
+
+  // Draw viewfinder corners on top
+  drawCorners(vw,vh);
+
+  if (!code) return;
+  const text=code.data;
+  if (text===lastText&&Date.now()-lastQRTime<800) return;
+  lastText=text; lastQRTime=Date.now();
+  handleQR(text);
+}
+
+function handleQR(text) {
+  const result=tryAltID(text)||trySecureQR(text);
+  if (!result) return;
+
+  const entry={
+    id: crypto.randomUUID(),
+    timestamp: new Date().toISOString(),
+    type: result.type,
+    data: result,
+  };
+  addResult(entry);
+  clearProgress();
+  setStatus('✓ '+result.type+' aldersbevis scannet!','ok');
+}
+
+function startScanning() {
+  scanning=true;
+  rafId=requestAnimationFrame(scanFrame);
+  document.getElementById('btn-toggle').textContent='Stop';
+}
+function stopScanning() {
+  scanning=false;
+  if (rafId) cancelAnimationFrame(rafId);
+  document.getElementById('btn-toggle').textContent='Start';
+}
+
+
+// ── Event handlers ────────────────────────────────────────────
+document.getElementById('zoom').addEventListener('input',function(){
+  zoom=parseFloat(this.value);
+  document.getElementById('zoom-label').textContent=zoom.toFixed(1)+'×';
+});
+
+document.getElementById('btn-mirror').addEventListener('click',()=>{
+  mirrored=!mirrored;
+  canvas.style.transform=mirrored?'scaleX(-1)':'';
+  document.getElementById('btn-mirror').textContent=mirrored?'Fjern spejl':'Spejl';
+});
+
+document.getElementById('btn-toggle').addEventListener('click',()=>{
+  scanning ? stopScanning() : startScanning();
+});
+
+document.getElementById('btn-clear-sess').addEventListener('click',()=>{
+  for (const k of Object.keys(altSess)) delete altSess[k];
+  for (const k of Object.keys(sqSess)) delete sqSess[k];
+  clearProgress();
+  setStatus('Scanning nulstillet.','');
+});
+
+document.getElementById('btn-clear-all').addEventListener('click',()=>{
+  if (confirm('Slet alle scannede aldersbeviser?')) { save([]); renderResults(); }
+});
+
+// ── Init ──────────────────────────────────────────────────────
+async function init() {
+  renderResults();
+
+  const sel=document.getElementById('cam-sel');
+
+  // Open camera first (this grants permission and gives us a working stream)
+  const ok=await startCamera('');
+  if (!ok) return;
+
+  // Now enumerate — labels are available after permission is granted
+  const devs=await navigator.mediaDevices.enumerateDevices();
+  const cameras=devs.filter(d=>d.kind==='videoinput');
+
+  // Find which camera is currently active
+  const activeId=stream?.getVideoTracks()[0]?.getSettings()?.deviceId||'';
+
+  sel.innerHTML='';
+  if (!cameras.length) {
+    sel.innerHTML='<option>Ingen kameraer fundet</option>';
+  } else {
+    cameras.forEach((c,i)=>{
+      const o=document.createElement('option');
+      o.value=c.deviceId;
+      o.textContent=c.label||`Kamera ${i+1}`;
+      if (c.deviceId===activeId) o.selected=true;
+      sel.appendChild(o);
+    });
+  }
+
+  startScanning();
+
+  sel.addEventListener('change',async()=>{
+    stopScanning();
+    await startCamera(sel.value);
+    startScanning();
+  });
+}
+
+init();
+</script>
+</body>
+</html>
