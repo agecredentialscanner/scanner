@@ -15,9 +15,6 @@
     .explainer h4:first-child { margin-top: 0; }
     .explainer p { font-size: 0.875rem; line-height: 1.6; margin-bottom: 6px; }
     .explainer ul { font-size: 0.875rem; line-height: 1.6; padding-left: 1.2em; }
-    .explainer a { color: #0b5fa5; }
-    .explainer blockquote { margin: 6px 0; padding: 4px 12px; border-left: 3px solid #ccc; color: #555; font-style: italic; }
-    .explainer code { background: #f0f0f0; border-radius: 2px; padding: 1px 4px; font-size: 0.85em; }
     .container { max-width: 860px; margin: 0 auto; padding: 12px; }
     .card { background: #fff; border: 1px solid #ccc; border-radius: 4px; padding: 14px; margin-bottom: 12px; }
     .card h2 { font-size: 0.95rem; font-weight: 600; margin-bottom: 10px; color: #444; text-transform: uppercase; letter-spacing: .04em; }
@@ -139,18 +136,6 @@
 
       <h4>Data og privatliv</h4>
       <p>Alle scannede data gemmes udelukkende lokalt i browserens lager (localStorage) på denne enhed. Intet sendes til en server.</p>
-
-      <h4>Vurdering af e-Boks' privatlivspåstande</h4>
-      <p>e-Boks beskriver privatlivsdesignet for deres aldersbevis her: <a href="https://docs.dewa-id.com/docs/e-wallet/privacy" target="_blank" rel="noopener">docs.dewa-id.com/docs/e-wallet/privacy</a>. Den faktiske implementering, som denne app afkoder, stemmer ikke overens med påstandene på siden. Konkrete problemer:</p>
-      <ul>
-        <li><strong>Faktuelt forkert om sporbarhed.</strong> Siden hævder, at det anonyme aldersbevis "contains no persistent identifiers that could link presentations together". Det er forkert: hver præsentation indeholder en stabil legitimations-UUID (<code>jti</code>), indehaverens offentlige nøgle i klartekst (<code>cnf.jwk</code>), et <code>did:key</code>, hele <code>_sd</code>-hash-arrayet og en byte-for-byte identisk udstedersignatur. Alle disse er vedvarende identifikatorer, der gør beviset trivielt sporbart.</li>
-        <li><strong>Misbrug af "zero-knowledge".</strong> Et zero-knowledge-bevis afslører intet ud over et udsagns sandhed. SD-JWT afslører den faktiske værdi, dens salt, udstedersignaturen og indehaverens offentlige nøgle. Der indgår intet zero-knowledge-bevissystem.</li>
-        <li><strong>Meningsløse sikkerhedsformuleringer.</strong> "near impossible to track users" betyder intet i en sikkerhedskontekst — enten er sporing mulig eller ej. Her er den triviel. Tilsvarende er "absolute privacy protection" en uunderbygget absolut påstand.</li>
-        <li><strong>Bagatellisering.</strong> Sporbarhed beskrives som "theoretical" — men korrelation på en identifikator, der optræder ordret i hver præsentation, er en praktisk attack uden omkostninger.</li>
-        <li><strong>Intern selvmodsigelse.</strong> Siden indrømmer åbent, at e-Boks' Identitets-bevis er sporbart, men hævder det modsatte for det anonyme bevis — selvom begge bygger på samme SD-JWT-genbrugsdesign.</li>
-        <li><strong>Svag indehaverbinding.</strong> Key-binding-JWT'en bruger faste værdier (<code>aud: "hardcoded-audience"</code>, <code>nonce: "hardcoded-nonce-123"</code>) og giver derfor ingen reel beskyttelse mod genafspilning eller binding til en bestemt bevismodtager.</li>
-      </ul>
-      <p>Til sammenligning lever AltID op til at være ikke-sporbart: friske nøgler, nye salte og nye signaturer ved hver præsentation.</p>
     </div>
     <div class="modal-foot">
       <button id="help-close">Luk</button>
