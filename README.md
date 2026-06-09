@@ -18,6 +18,8 @@ For AltID udløber QR-koden noget hurtigere og skal manuelt genopfriskes.
 
 Bemærk at ingen aldersbeviser forlader din enhed men kun gemmes i din browsers lokale lager.
 
+![Eksempel på to præsentationer fra e-Boks der kan kobles til hinanden](resultater-2026-06-09.png)
+
 
 ## Baggrund
 
